@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-15
+
+Released as `v0.1.0`.
+
 ### Added
 
 - `Document`, `Flag`, `Rule`, `Weight` and `Prerequisite` declare flags of type bool, string, int, float or JSON, with named variants and a default variant, in JSON, YAML or Go.
