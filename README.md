@@ -1,3 +1,5 @@
+<img align="right" src="https://images.luminyra.dev/luminyra/github/vane/logo-v5.webp" alt="A red rooster on a brass weather vane." width="96" height="96">
+
 # vane
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/luminyra/vane.svg)](https://pkg.go.dev/github.com/luminyra/vane)
@@ -16,6 +18,8 @@ vane decides, for each caller, whether a feature is on, which variant of an expe
 - **Reloads.** Swap the whole document atomically from a file, a database or a [conf](https://github.com/luminyra/conf) `Live` configuration, or change one flag at a time.
 - **For clients too.** `Snapshot` evaluates every client-visible flag for a caller, for a backend to hand to its web and mobile apps.
 - **Fast.** In memory, no I/O on the hot path: about 70 ns and no allocation for a flag with four rules. Standard library and Luminyra libraries only.
+
+<p align="center"><img src="https://images.luminyra.dev/luminyra/github/vane/cover.webp" alt="A rooster with an indigo tail turns on a brass weather vane as leaves swirl past." width="640"></p>
 
 ## Contents
 
@@ -103,6 +107,8 @@ func main() {
 ```
 
 Staff get the new editor, Globex never does, and 10% of everyone else do. To give it to 25%, change `percent` to 25: the 10% who had it keep it.
+
+<p align="center"><a href="https://images.luminyra.dev/luminyra/github/vane/demo.webp"><img src="https://images.luminyra.dev/luminyra/github/vane/demo.webp" alt="As the new-editor rollout grows from 10% to 25%, user-58 (bucket 829) stays on, user-5 (1928) joins and user-3 (3514) stays off." width="760"></a></p>
 
 ## Writing flags
 
