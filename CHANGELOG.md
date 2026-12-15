@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
+Released as `v0.2.0`.
+
+### Changed
+
+- `Document` carries `toml` tags instead of `yaml` tags; flag documents are written in TOML (`vane.Parse(data, toml.Unmarshal)`), and the README examples use TOML. Requires conf v0.5.0 and seal v0.7.0.
+
 ## [0.1.0] - 2026-12-15
 
 Released as `v0.1.0`.

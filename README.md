@@ -51,23 +51,17 @@ vane requires Go 1.27 or later. It depends on the standard library and the Lumin
 
 ## Getting started
 
-Write the flags in a file, here `flags.yaml`:
+Write the flags in a file, here `flags.toml`:
 
-```yaml
-flags:
-  new-editor:
-    description: The rewritten document editor.
-    default: "off"
-    rules:
-      - id: blocked
-        orgs: [globex]
-        serve: "off"
-      - id: staff
-        roles: [staff]
-        serve: "on"
-      - id: ramp
-        percent: 10
-        serve: "on"
+```toml
+[flags.new-editor]
+description = "The rewritten document editor."
+default = "off"
+rules = [
+  {id = "blocked", orgs = ["globex"], serve = "off"},
+  {id = "staff", roles = ["staff"], serve = "on"},
+  {id = "ramp", percent = 10, serve = "on"},
+]
 ```
 
 Load them and ask:
@@ -81,16 +75,16 @@ import (
 	"log"
 	"os"
 
-	"github.com/luminyra/codec/yaml"
+	"github.com/luminyra/codec/toml"
 	"github.com/luminyra/vane"
 )
 
 func main() {
-	data, err := os.ReadFile("flags.yaml")
+	data, err := os.ReadFile("flags.toml")
 	if err != nil {
 		log.Fatal(err)
 	}
-	doc, err := vane.Parse(data, yaml.Unmarshal)
+	doc, err := vane.Parse(data, toml.Unmarshal)
 	if err != nil {
 		log.Fatal(err) // every problem in the file, each with its path
 	}
@@ -114,44 +108,37 @@ Staff get the new editor, Globex never does, and 10% of everyone else do. To giv
 
 A document holds flags by key. A key is 1 to 128 ASCII letters, digits, `-`, `_`, `.` and `:`.
 
-```yaml
-flags:
-  checkout-v2:
-    description: What the flag is for.   # optional, for people
-    type: bool                           # bool (the default), string, int, float or json
-    variants: {"on": true, "off": false} # a bool flag without variants has exactly these
-    default: "off"                       # required: served when no rule matches
-    killed: false                        # the kill switch
-    server_only: false                   # keep out of Snapshot
-    salt: checkout-v2                    # seeds the buckets; the default is the key
-    bucket_by: subject                   # the attribute percentages and splits divide by
-    requires:                            # prerequisites
-      - flag: new-cart
-    after: 2027-01-01T00:00:00Z          # rules apply from this time...
-    before: 2027-02-01T00:00:00Z         # ...until just before this one
-    rules:
-      - id: beta
-        roles: [beta]
-        serve: "on"
+```toml
+[flags.checkout-v2]
+description = "What the flag is for." # optional, for people
+type = "bool"                         # bool (the default), string, int, float or json
+variants = {on = true, off = false}   # a bool flag without variants has exactly these
+default = "off"                       # required: served when no rule matches
+killed = false                        # the kill switch
+server_only = false                   # keep out of Snapshot
+salt = "checkout-v2"                  # seeds the buckets; the default is the key
+bucket_by = "subject"                 # the attribute percentages and splits divide by
+requires = [{flag = "new-cart"}]      # prerequisites
+after = 2027-01-01T00:00:00Z          # rules apply from this time...
+before = 2027-02-01T00:00:00Z         # ...until just before this one
+rules = [{id = "beta", roles = ["beta"], serve = "on"}]
 ```
-
-Quote `"on"` and `"off"` in YAML: some YAML 1.1 parsers read them as booleans. The YAML decoder of [codec](https://github.com/luminyra/codec) reads them as strings either way.
 
 ### Variants
 
-Variants name the values a flag can serve, so that analytics and the `Evaluate` explanation can say `canary` rather than `1.5.0-rc.1`. Values written in JSON or YAML are converted to the flag's type when the document loads: an `int` variant may be written `3` or `3.0` but not `3.5`; a `json` variant may be any JSON value and is served as a `json.RawMessage`.
+Variants name the values a flag can serve, so that analytics and the `Evaluate` explanation can say `canary` rather than `1.5.0-rc.1`. Values written in TOML or JSON are converted to the flag's type when the document loads: an `int` variant may be written `3` or `3.0` but not `3.5`; a `json` variant may be any JSON value and is served as a `json.RawMessage`.
 
-```yaml
-  connector-version:
-    type: string
-    variants: {stable: 1.4.2, candidate: 1.5.0-rc.1}
-    default: stable
-  limits:
-    type: json
-    variants:
-      free: {requests: 100, models: [small]}
-      pro: {requests: 10000, models: [small, large]}
-    default: free
+```toml
+[flags.connector-version]
+type = "string"
+variants = {stable = "1.4.2", candidate = "1.5.0-rc.1"}
+default = "stable"
+
+[flags.limits]
+type = "json"
+variants.free = {requests = 100, models = ["small"]}
+variants.pro = {requests = 10000, models = ["small", "large"]}
+default = "free"
 ```
 
 ### Rules
@@ -160,26 +147,25 @@ Rules are tried in order. A rule matches a caller when every condition it sets m
 
 | Condition | Matches when |
 | --- | --- |
-| `subjects: [u1, u2]` | the caller's subject is listed |
-| `orgs: [acme]` | the caller's organization is listed |
-| `apps: [web, console]` | the caller's app is listed |
-| `roles: [beta]` | the caller holds one of the roles |
-| `org_roles: [owner]` | the caller holds one of the roles in their organization |
-| `platforms: [ios, android]` | the caller's platform is listed |
-| `auth_methods: [api_key]` | the caller was authenticated so, such as by an API key rather than as a person |
-| `version: ">=2.3.0 <3"` | the client version satisfies the constraint |
-| `attributes: {plan: [pro, team]}` | each named attribute equals one of its values |
-| `percent: 12.5` | the caller's bucket is below 1250 (see [Buckets](#buckets)) |
+| `subjects = ["u1", "u2"]` | the caller's subject is listed |
+| `orgs = ["acme"]` | the caller's organization is listed |
+| `apps = ["web", "console"]` | the caller's app is listed |
+| `roles = ["beta"]` | the caller holds one of the roles |
+| `org_roles = ["owner"]` | the caller holds one of the roles in their organization |
+| `platforms = ["ios", "android"]` | the caller's platform is listed |
+| `auth_methods = ["api_key"]` | the caller was authenticated so, such as by an API key rather than as a person |
+| `version = ">=2.3.0 <3"` | the client version satisfies the constraint |
+| `attributes = {plan = ["pro", "team"]}` | each named attribute equals one of its values |
+| `percent = 12.5` | the caller's bucket is below 1250 (see [Buckets](#buckets)) |
 
-A value the caller lacks never matches, so `orgs: [acme]` does not match a caller without an organization, and a percentage does not admit a caller without the bucketing attribute.
+A value the caller lacks never matches, so `orgs = ["acme"]` does not match a caller without an organization, and a percentage does not admit a caller without the bucketing attribute.
 
 A rule serves one variant with `serve`, or divides its callers among variants with `split`:
 
-```yaml
-      - id: experiment
-        split:
-          - {variant: control, weight: 50}
-          - {variant: treatment, weight: 50}
+```toml
+rules = [
+  {id = "experiment", split = [{variant = "control", weight = 50}, {variant = "treatment", weight = 50}]},
+]
 ```
 
 Weights are relative: 1 and 3 serve a quarter and three quarters. A rule with both `percent` and `split` admits that share of its callers and splits them.
@@ -192,22 +178,21 @@ There is no "not" condition: write deny lists as an earlier rule that serves the
 
 ### Prerequisites
 
-```yaml
-  editor-comments:
-    default: "off"
-    requires:
-      - flag: new-editor              # a bool flag that must serve true
-      - flag: theme
-        variants: [dark, high-contrast]
-    rules:
-      - {id: everyone, serve: "on"}
+```toml
+[flags.editor-comments]
+default = "off"
+requires = [
+  {flag = "new-editor"}, # a bool flag that must serve true
+  {flag = "theme", variants = ["dark", "high-contrast"]},
+]
+rules = [{id = "everyone", serve = "on"}]
 ```
 
 A flag's rules apply only to callers for whom every prerequisite serves one of the listed variants, or `true` for a bool prerequisite without a list. Otherwise the flag's default serves. A killed prerequisite is not met. Prerequisites that form a cycle are rejected when the document loads.
 
 ### The kill switch and time windows
 
-`killed: true` serves every caller the default written in their code, as if the flag did not exist: the quickest way to turn off a feature that misbehaves, even one whose `default` is `on`. Snapshots leave killed flags out, so clients use their own defaults too.
+`killed = true` serves every caller the default written in their code, as if the flag did not exist: the quickest way to turn off a feature that misbehaves, even one whose `default` is `on`. Snapshots leave killed flags out, so clients use their own defaults too.
 
 `after` and `before` (RFC 3339 times) limit when the rules and prerequisites apply. Outside the window the flag's default serves. Use them to launch at a given time, or to end a promotion without another change.
 
@@ -314,90 +299,83 @@ func flagsHandler(w http.ResponseWriter, r *http.Request) {
 
 ### Ramp up by percentage
 
-```yaml
-  new-editor:
-    default: "off"
-    rules:
-      - {id: ramp, percent: 1, serve: "on"}
+```toml
+[flags.new-editor]
+default = "off"
+rules = [{id = "ramp", percent = 1, serve = "on"}]
 ```
 
-Raise `percent` step by step: 1, 5, 25, 50, 100. A caller is admitted while their bucket is below `percent × 100`, so each step keeps everyone already in and adds new callers; lowering it removes the most recently added first. Watch your error rates between steps. To roll out to whole organizations rather than users, set `bucket_by: org`; to roll out by device, set `bucket_by: device` and put the device id in `Attrs`.
+Raise `percent` step by step: 1, 5, 25, 50, 100. A caller is admitted while their bucket is below `percent × 100`, so each step keeps everyone already in and adds new callers; lowering it removes the most recently added first. Watch your error rates between steps. To roll out to whole organizations rather than users, set `bucket_by = "org"`; to roll out by device, set `bucket_by = "device"` and put the device id in `Attrs`.
 
 Two flags with the same `salt` admit the same callers at the same percentage, for features that must arrive together. Changing a flag's `salt` reshuffles who is in.
 
 ### Beta testers first
 
-```yaml
-  new-editor:
-    default: "off"
-    rules:
-      - {id: beta, roles: [beta, staff], serve: "on"}
-      - {id: ramp, percent: 5, serve: "on"}
+```toml
+[flags.new-editor]
+default = "off"
+rules = [
+  {id = "beta", roles = ["beta", "staff"], serve = "on"},
+  {id = "ramp", percent = 5, serve = "on"},
+]
 ```
 
 Testers always have the feature; everyone else joins by percentage. Roles come from the gateway's identity, so granting the `beta` role in your identity service is all it takes.
 
 ### Allow and deny organizations
 
-```yaml
-  bulk-export:
-    default: "off"
-    rules:
-      - {id: denied, orgs: [globex], serve: "off"}            # never, whatever comes after
-      - {id: design-partners, orgs: [acme, initech], serve: "on"}
-      - {id: enterprise, attributes: {plan: [enterprise]}, serve: "on"}
+```toml
+[flags.bulk-export]
+default = "off"
+rules = [
+  {id = "denied", orgs = ["globex"], serve = "off"}, # never, whatever comes after
+  {id = "design-partners", orgs = ["acme", "initech"], serve = "on"},
+  {id = "enterprise", attributes = {plan = ["enterprise"]}, serve = "on"},
+]
 ```
 
 Order is the policy: the first matching rule wins, so a deny list goes first.
 
 ### Gate by client version
 
-```yaml
-  voice-input:
-    default: "off"
-    rules:
-      - {id: mobile, platforms: [ios, android], version: ">=3.2.0", serve: "on"}
-      - {id: web, platforms: [web], serve: "on"}
+```toml
+[flags.voice-input]
+default = "off"
+rules = [
+  {id = "mobile", platforms = ["ios", "android"], version = ">=3.2.0", serve = "on"},
+  {id = "web", platforms = ["web"], serve = "on"},
+]
 ```
 
-Old app versions that cannot handle the feature never get it, while new ones do as soon as they ship. Use `!=3.2.1` to skip a broken release, and `version: ">=3.2.0 <3.4"` with `percent` to try a feature on one release line first.
+Old app versions that cannot handle the feature never get it, while new ones do as soon as they ship. Use `!=3.2.1` to skip a broken release, and `version = ">=3.2.0 <3.4"` with `percent` to try a feature on one release line first.
 
 ### Kill a feature
 
-```yaml
-  new-editor:
-    killed: true          # add this line; leave the rest as it is
-    default: "off"
-    rules:
-      - {id: ramp, percent: 50, serve: "on"}
+```toml
+[flags.new-editor]
+killed = true # add this line; leave the rest as it is
+default = "off"
+rules = [{id = "ramp", percent = 50, serve = "on"}]
 ```
 
-Every caller, client snapshots included, gets the default written in the code. Unlike setting `default: "off"`, it overrides every rule. Remove `killed` to restore the rules as they were.
+Every caller, client snapshots included, gets the default written in the code. Unlike setting `default = "off"`, it overrides every rule. Remove `killed` to restore the rules as they were.
 
 ### Choose a version for remote executors
 
 Remote executors, such as agent connectors running on users' devices, ask the backend which version to run. A string flag picks it per device:
 
-```yaml
-  connector-version:
-    type: string
-    server_only: true
-    bucket_by: device
-    variants:
-      stable: 1.4.2
-      candidate: 1.5.0-rc.1
-      rollback: 1.4.1
-    default: stable
-    rules:
-      - id: pinned                        # devices under investigation
-        attributes: {device: [dev-7f3a]}
-        serve: candidate
-      - id: old-os                        # cannot run 1.5
-        attributes: {os_version: ["10"]}
-        serve: stable
-      - id: canary
-        percent: 5
-        serve: candidate
+```toml
+[flags.connector-version]
+type = "string"
+server_only = true
+bucket_by = "device"
+variants = {stable = "1.4.2", candidate = "1.5.0-rc.1", rollback = "1.4.1"}
+default = "stable"
+rules = [
+  {id = "pinned", attributes = {device = ["dev-7f3a"]}, serve = "candidate"}, # devices under investigation
+  {id = "old-os", attributes = {os_version = ["10"]}, serve = "stable"},     # cannot run 1.5
+  {id = "canary", percent = 5, serve = "candidate"},
+]
 ```
 
 ```go
@@ -409,21 +387,20 @@ ctx := vane.NewContext(ctx, vane.Context{
 version := flags.String(ctx, "connector-version", "1.4.2")
 ```
 
-Promote the candidate by raising `percent`, then by changing the `stable` variant's value and removing the rule. To roll back everyone at once, set `default: rollback` and remove the canary rule; the change reaches each device at its next check-in. Bucketing by device keeps a device on one version between check-ins.
+Promote the candidate by raising `percent`, then by changing the `stable` variant's value and removing the rule. To roll back everyone at once, set `default = "rollback"` and remove the canary rule; the change reaches each device at its next check-in. Bucketing by device keeps a device on one version between check-ins.
 
 ### Run an A/B test
 
-```yaml
-  checkout-layout:
-    type: string
-    variants: {control: classic, treatment: single-page}
-    default: control
-    rules:
-      - id: experiment
-        percent: 20                     # 20% of callers take part
-        split:
-          - {variant: control, weight: 1}
-          - {variant: treatment, weight: 1}
+```toml
+[flags.checkout-layout]
+type = "string"
+variants = {control = "classic", treatment = "single-page"}
+default = "control"
+
+[[flags.checkout-layout.rules]]
+id = "experiment"
+percent = 20 # 20% of callers take part
+split = [{variant = "control", weight = 1}, {variant = "treatment", weight = 1}]
 ```
 
 Count exposures with `Options.Observe`, keyed by `Variant`, and join them with your conversion events. Splits use their own bucket, so raising `percent` does not move anyone who is already in the experiment to the other arm.
@@ -437,8 +414,8 @@ Every way of changing the flags validates the whole new document first and swaps
 ```go
 flags, err := vane.New(doc, vane.Options{})
 app.Add(srv.Worker("flags", func(ctx context.Context) error {
-	return flags.Watch(ctx, vane.File("flags.yaml", yaml.Unmarshal),
-		conf.Poll("flags.yaml", time.Second), conf.Signal(syscall.SIGHUP))
+	return flags.Watch(ctx, vane.File("flags.toml", toml.Unmarshal),
+		conf.Poll("flags.toml", time.Second), conf.Signal(syscall.SIGHUP))
 }))
 ```
 
@@ -455,13 +432,13 @@ A load or update that fails is reported to `Options.OnError`. Notifications with
 
 ```go
 type Config struct {
-	Addr     string        `yaml:"addr" reload:"restart"`
-	Features vane.Document `yaml:"features"`
+	Addr     string        `toml:"addr" reload:"restart"`
+	Features vane.Document `toml:"features"`
 }
 
 live, err := conf.Watch[Config](conf.Reload{
-	Sources:  []conf.Source{conf.File("app.yaml", yaml.Unmarshal)},
-	Triggers: []conf.Trigger{conf.Poll("app.yaml", time.Second)},
+	Sources:  []conf.Source{conf.File("app.toml", toml.Unmarshal)},
+	Triggers: []conf.Trigger{conf.Poll("app.toml", time.Second)},
 })
 flags, err := vane.New(live.Get().Features, vane.Options{})
 live.OnChange(func(_, c *Config) { _ = flags.Update(c.Features) })
@@ -532,7 +509,7 @@ A `split` uses a second bucket, computed the same way from the salt with `/split
 
 **Documents.** `New` and every update compile the document into an immutable structure: variants converted to their types, version constraints parsed, long lists turned into sets, prerequisites linked. Flags hold it in an `atomic.Pointer`; an evaluation loads it once, so it sees one document from start to finish. Updates are serialized; evaluations never wait for them. The compiled structure keeps a deep copy of the document, so changing the document you passed in has no effect.
 
-**Decoding.** vane decodes nothing itself beyond JSON: `Parse` takes the decoder, `nil` for `encoding/json` with unknown fields rejected, or the `Unmarshal` of `codec/yaml` or `codec/toml`. The types carry `json` and `yaml` tags, so conf and other decoders fill them too.
+**Decoding.** vane decodes nothing itself beyond JSON: `Parse` takes the decoder, `nil` for `encoding/json` with unknown fields rejected, or the `Unmarshal` of `codec/toml` or `codec/yaml`. The types carry `json` and `toml` tags, so conf and other decoders fill them too.
 
 **Guarantees and limits.**
 
@@ -575,7 +552,7 @@ Run `go doc -all .` to view the API.
 - [seal](https://github.com/luminyra/seal): `seal/pass` identities become the evaluation context without code.
 - [veto](https://github.com/luminyra/veto): validation errors are `*veto.Error`, which [trans](https://github.com/luminyra/trans) maps to a 400 response with field violations for an admin API.
 - [conf](https://github.com/luminyra/conf): a `Document` is a configuration section, and conf's triggers drive `Watch`.
-- [codec](https://github.com/luminyra/codec): YAML and TOML documents.
+- [codec](https://github.com/luminyra/codec): TOML and YAML documents.
 - [obs](https://github.com/luminyra/obs) and [wake](https://github.com/luminyra/wake): exposures and audit records through the hooks; vane imports neither.
 
 ## Versioning

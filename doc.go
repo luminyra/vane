@@ -2,7 +2,7 @@
 // caller, whether a feature is on, which variant of an experiment applies,
 // or which version of a component to run.
 //
-// A [Document] declares the flags, usually in a JSON or YAML file. Each
+// A [Document] declares the flags, usually in a TOML or JSON file. Each
 // [Flag] has named variants, a default variant and rules tried in order:
 // lists of subjects, organizations, applications, roles and platforms,
 // attribute values, client-version constraints, percentages with stable

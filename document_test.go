@@ -8,76 +8,76 @@ import (
 	"testing"
 	"time"
 
-	"github.com/luminyra/codec/yaml"
+	"github.com/luminyra/codec/toml"
 	"github.com/luminyra/veto"
 )
 
-const flagsYAML = `
-flags:
-  new-editor:
-    description: The rewritten editor.
-    requires:
-      - flag: editor-api
-    rules:
-      - id: blocked-orgs
-        orgs: [globex]
-        serve: "off"
-      - id: beta
-        roles: [beta]
-        serve: "on"
-      - id: ramp
-        percent: 12.5
-        serve: "on"
-    default: "off"
-  editor-api:
-    default: "on"
-  connector-version:
-    type: string
-    server_only: true
-    bucket_by: device
-    variants:
-      stable: 1.4.2
-      canary: 1.5.0-rc.1
-    rules:
-      - id: canary
-        attributes:
-          channel: [canary]
-        version: ">=2.0.0 <3"
-        split:
-          - variant: canary
-            weight: 1
-          - variant: stable
-            weight: 9
-    default: stable
-  limits:
-    type: json
-    variants:
-      free: {requests: 100, models: [small]}
-      pro: {requests: 10000, models: [small, large]}
-    rules:
-      - id: pro
-        attributes:
-          plan: [pro, team]
-        serve: pro
-    default: free
-  launch:
-    after: 2027-01-01T00:00:00Z
-    rules:
-      - id: everyone
-        serve: "on"
-    default: "off"
-  retries:
-    type: int
-    variants: {low: 1, high: 5}
-    default: low
-  ratio:
-    type: float
-    variants: {a: 0.5, b: 1}
-    default: b
+const flagsTOML = `
+[flags.new-editor]
+description = "The rewritten editor."
+requires = [{flag = "editor-api"}]
+default = "off"
+
+[[flags.new-editor.rules]]
+id = "blocked-orgs"
+orgs = ["globex"]
+serve = "off"
+
+[[flags.new-editor.rules]]
+id = "beta"
+roles = ["beta"]
+serve = "on"
+
+[[flags.new-editor.rules]]
+id = "ramp"
+percent = 12.5
+serve = "on"
+
+[flags.editor-api]
+default = "on"
+
+[flags.connector-version]
+type = "string"
+server_only = true
+bucket_by = "device"
+variants = {stable = "1.4.2", canary = "1.5.0-rc.1"}
+default = "stable"
+
+[[flags.connector-version.rules]]
+id = "canary"
+attributes = {channel = ["canary"]}
+version = ">=2.0.0 <3"
+split = [{variant = "canary", weight = 1}, {variant = "stable", weight = 9}]
+
+[flags.limits]
+type = "json"
+variants.free = {requests = 100, models = ["small"]}
+variants.pro = {requests = 10000, models = ["small", "large"]}
+default = "free"
+
+[[flags.limits.rules]]
+id = "pro"
+attributes = {plan = ["pro", "team"]}
+serve = "pro"
+
+[flags.launch]
+after = 2027-01-01T00:00:00Z
+default = "off"
+rules = [{id = "everyone", serve = "on"}]
+
+[flags.retries]
+type = "int"
+variants = {low = 1, high = 5}
+default = "low"
+
+[flags.ratio]
+type = "float"
+variants = {a = 0.5, b = 1}
+default = "b"
 `
 
-func TestParseYAML(t *testing.T) {
-	doc, err := Parse([]byte(flagsYAML), yaml.Unmarshal)
+func TestParseTOML(t *testing.T) {
+	doc, err := Parse([]byte(flagsTOML), toml.Unmarshal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestParseJSON(t *testing.T) {
 }
 
 func TestMarshalRoundTrip(t *testing.T) {
-	doc, err := Parse([]byte(flagsYAML), yaml.Unmarshal)
+	doc, err := Parse([]byte(flagsTOML), toml.Unmarshal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,9 +184,9 @@ func FuzzParse(f *testing.F) {
 	f.Add([]byte(`{"flags":{"f":{"default":"on","rules":[{"id":"r","percent":5,"serve":"on","version":"^1"}]}}}`))
 	f.Add([]byte(`{"flags":{"a":{"default":"on","requires":[{"flag":"b"}]},"b":{"default":"on","requires":[{"flag":"a"}]}}}`))
 	f.Add([]byte(`{"flags":{"s":{"type":"string","variants":{"x":"1"},"default":"x","rules":[{"id":"s","split":[{"variant":"x","weight":1}]}]}}}`))
-	f.Add([]byte(flagsYAML))
+	f.Add([]byte(flagsTOML))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		for _, decode := range []Decoder{nil, yaml.Unmarshal} {
+		for _, decode := range []Decoder{nil, toml.Unmarshal} {
 			doc, err := Parse(data, decode)
 			if err != nil {
 				continue
