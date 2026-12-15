@@ -1,4 +1,4 @@
-<img align="right" src="https://images.luminyra.dev/luminyra/github/vane/logo-v5.webp" alt="A red rooster on a brass weather vane." width="96" height="96">
+<img align="right" src="https://images.luminyra.dev/luminyra/github/vane/logo-v6.webp" alt="A brass weather vane with a red pennant." width="96" height="96">
 
 # vane
 
@@ -19,7 +19,7 @@ vane decides, for each caller, whether a feature is on, which variant of an expe
 - **For clients too.** `Snapshot` evaluates every client-visible flag for a caller, for a backend to hand to its web and mobile apps.
 - **Fast.** In memory, no I/O on the hot path: about 70 ns and no allocation for a flag with four rules. Standard library and Luminyra libraries only.
 
-<p align="center"><img src="https://images.luminyra.dev/luminyra/github/vane/cover.webp" alt="A rooster with an indigo tail turns on a brass weather vane as leaves swirl past." width="640"></p>
+<p align="center"><img src="https://images.luminyra.dev/luminyra/github/vane/cover-v6.webp" alt="A red pennant streams from a brass weather vane pointing up and to the right." width="640"></p>
 
 ## Contents
 
