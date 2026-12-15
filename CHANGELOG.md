@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The format
+is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
+project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- `Document`, `Flag`, `Rule`, `Weight` and `Prerequisite` declare flags of type bool, string, int, float or JSON, with named variants and a default variant, in JSON, YAML or Go.
+- Rules tried in order, first match wins: subjects, orgs, apps, roles, org roles, platforms, auth methods, free and built-in attributes, semantic-version constraints on the client version, percentages and weighted splits.
+- Stable bucketing with a documented, pinned algorithm (`Bucket`): raising a percentage keeps everyone admitted; splits use their own bucket.
+- Prerequisites with cycle detection, a kill switch and a time window per flag.
+- `Parse`, `New` and `Document.Validate` report every problem at once as a `*veto.Error` with document paths.
+- `Flags.Bool`, `String`, `Int`, `Float` and `Value[T]` serve the caller's code default on any mistake; `Flags.Evaluate` explains the value with a reason, rule and bucket.
+- `Context`, `NewContext`, `FromContext` and `FromIdentity`; a `seal/pass` identity in the context is used when no `Context` is set.
+- `Flags.Snapshot` for clients, leaving out server-only and killed flags.
+- `Flags.Update`, `Put`, `Delete` and `Watch` with `File` and `Every` swap documents atomically and keep the last good one; `Diff` and `Change`.
+- `Options.Observe`, `OnChange` and `OnError` hooks.
