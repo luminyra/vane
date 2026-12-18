@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-18
+
+Released as `v0.2.1`.
+
 ### Fixed
 
 - `Parse` rejects JSON with trailing data, such as a closing `}` or `]` after the document, which it accepted before.
