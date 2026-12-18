@@ -288,3 +288,27 @@ func waitFor(t *testing.T, cond func() bool) {
 		time.Sleep(time.Millisecond)
 	}
 }
+
+func TestOnChangeMayUpdate(t *testing.T) {
+	var f *Flags
+	f = mustNew(t, Document{}, Options{OnChange: func(c []Change) {
+		if c[0].Key == "a" {
+			if err := f.Put("b", Flag{Default: "on"}); err != nil {
+				t.Error(err)
+			}
+		}
+	}})
+	done := make(chan error, 1)
+	go func() { done <- f.Put("a", Flag{Default: "on"}) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("deadlock: OnChange ran under the update lock")
+	}
+	if keys := f.Keys(); fmt.Sprint(keys) != "[a b]" {
+		t.Errorf("keys %v", keys)
+	}
+}

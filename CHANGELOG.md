@@ -6,6 +6,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `Parse` rejects JSON with trailing data, such as a closing `}` or `]` after the document, which it accepted before.
+- `Options.OnChange` runs after the update lock is released, so it may call `Update`, `Put` or `Delete` without deadlocking.
+
 ## [0.2.0] - 2026-12-16
 
 Released as `v0.2.0`.

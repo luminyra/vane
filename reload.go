@@ -16,54 +16,63 @@ import (
 // error that wraps [ErrInvalid] and a *veto.Error. When flags changed, the
 // OnChange function receives them.
 func (f *Flags) Update(doc Document) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.update(doc)
+	return f.change(func(Document) (Document, bool) { return doc, true })
 }
 
-func (f *Flags) update(doc Document) error {
-	st, err := compile(doc)
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalid, err)
-	}
-	old := f.current.Load()
-	changes := Diff(old.doc, st.doc)
-	if len(changes) == 0 {
-		return nil
-	}
-	f.current.Store(st)
-	if f.opts.OnChange != nil {
+// change replaces the document with next's result while holding f.mu, and
+// then, without it, passes the changes to OnChange, so that OnChange may
+// update the flags itself. next reports false to change nothing.
+func (f *Flags) change(next func(Document) (Document, bool)) error {
+	f.mu.Lock()
+	changes, err := f.update(next)
+	f.mu.Unlock()
+	if len(changes) > 0 && f.opts.OnChange != nil {
 		f.opts.OnChange(changes)
 	}
-	return nil
+	return err
+}
+
+func (f *Flags) update(next func(Document) (Document, bool)) ([]Change, error) {
+	old := f.current.Load()
+	doc, ok := next(old.doc)
+	if !ok {
+		return nil, nil
+	}
+	st, err := compile(doc)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	changes := Diff(old.doc, st.doc)
+	if len(changes) > 0 {
+		f.current.Store(st)
+	}
+	return changes, nil
 }
 
 // Put adds or replaces one flag, for programs that store flags one by one,
 // such as in a database. The resulting document must be valid.
 func (f *Flags) Put(key string, flag Flag) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	doc := f.current.Load().doc
-	next := Document{Flags: maps.Clone(doc.Flags)}
-	if next.Flags == nil {
-		next.Flags = map[string]Flag{}
-	}
-	next.Flags[key] = flag
-	return f.update(next)
+	return f.change(func(doc Document) (Document, bool) {
+		next := Document{Flags: maps.Clone(doc.Flags)}
+		if next.Flags == nil {
+			next.Flags = map[string]Flag{}
+		}
+		next.Flags[key] = flag
+		return next, true
+	})
 }
 
 // Delete removes a flag. Deleting a flag that another requires fails, and
 // deleting one that does not exist does nothing.
 func (f *Flags) Delete(key string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	doc := f.current.Load().doc
-	if _, ok := doc.Flags[key]; !ok {
-		return nil
-	}
-	next := Document{Flags: maps.Clone(doc.Flags)}
-	delete(next.Flags, key)
-	return f.update(next)
+	return f.change(func(doc Document) (Document, bool) {
+		if _, ok := doc.Flags[key]; !ok {
+			return Document{}, false
+		}
+		next := Document{Flags: maps.Clone(doc.Flags)}
+		delete(next.Flags, key)
+		return next, true
+	})
 }
 
 // Document returns a copy of the document in use.

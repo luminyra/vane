@@ -29,7 +29,8 @@ type Options struct {
 	// Prerequisites and snapshots are not observed.
 	Observe func(context.Context, Evaluation)
 	// OnChange receives the flags that an update added, changed or
-	// removed, after the new document is in place, for an audit log.
+	// removed, after the new document is in place, for an audit log. It
+	// runs on the updating goroutine and may update the flags itself.
 	OnChange func([]Change)
 	// OnError receives a rejected update from Watch, a trigger that failed,
 	// and evaluation errors: an unknown flag or a type that does not match.

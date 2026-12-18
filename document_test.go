@@ -141,6 +141,8 @@ func TestParseJSON(t *testing.T) {
 	for _, bad := range []string{
 		`{"flags":{"f":{"default":"on","unknown":1}}}`,
 		`{"flags":{}} {}`,
+		`{"flags":{}}}`,
+		`{"flags":{}}]`,
 		`[`,
 	} {
 		if _, err := Parse([]byte(bad), nil); !errors.Is(err, ErrInvalid) {
