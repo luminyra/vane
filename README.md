@@ -47,7 +47,7 @@ vane does not keep an audit trail, compute experiment results or serve a UI. It 
 go get github.com/luminyra/vane
 ```
 
-vane requires Go 1.27 or later. It depends on the standard library and the Luminyra libraries [veto](https://github.com/luminyra/veto), [errs](https://github.com/luminyra/errs) and [seal](https://github.com/luminyra/seal) (for `seal/pass` identities).
+vane requires Go 1.27 or later. It depends on the standard library and the Luminyra libraries [conc](https://github.com/luminyra/conc), [veto](https://github.com/luminyra/veto), [errs](https://github.com/luminyra/errs) and [seal](https://github.com/luminyra/seal) (for `seal/pass` identities).
 
 ## Getting started
 

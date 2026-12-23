@@ -7,8 +7,9 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"sync"
 	"time"
+
+	"github.com/luminyra/conc"
 )
 
 // Update validates doc and makes it the document evaluations use, at once
@@ -129,49 +130,14 @@ func (f *Flags) Watch(ctx context.Context, load func() (Document, error), trigge
 		return errRunning
 	}
 	defer f.running.Store(false)
-	kick := make(chan struct{}, 1)
-	notify := func() {
-		select {
-		case kick <- struct{}{}:
-		default:
-		}
-	}
-	ctx, cancel := context.WithCancel(ctx)
-	var wg sync.WaitGroup
-	defer func() {
-		cancel()
-		wg.Wait()
-	}()
-	for _, trigger := range triggers {
-		wg.Go(func() {
-			if err := trigger(ctx, notify); err != nil && ctx.Err() == nil {
-				f.report(err)
-			}
-		})
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-kick:
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(debounce):
-		}
-		select {
-		case <-kick:
-		default:
-		}
+	conc.Coalesce(ctx, debounce, func() error {
 		doc, err := load()
-		if err == nil {
-			err = f.Update(doc)
-		}
 		if err != nil {
-			f.report(err)
+			return err
 		}
-	}
+		return f.Update(doc)
+	}, f.report, triggers...)
+	return nil
 }
 
 var debounce = 100 * time.Millisecond

@@ -93,3 +93,30 @@ func BenchmarkBoolIdentity(b *testing.B) {
 		f.Bool(ctx, "new-editor", false)
 	}
 }
+
+// BenchmarkWatch measures one notification through Flags.Watch to the end of
+// the load it causes, with a debounce too short to matter.
+func BenchmarkWatch(b *testing.B) {
+	old := debounce
+	debounce = 1
+	defer func() { debounce = old }()
+	doc := Document{Flags: map[string]Flag{"f": {Default: "on"}}}
+	f := mustNew(b, doc, Options{})
+	ready, loaded := make(chan func(), 1), make(chan struct{}, 1)
+	ctx, cancel := context.WithCancel(b.Context())
+	done := make(chan error)
+	go func() {
+		done <- f.Watch(ctx, func() (Document, error) { loaded <- struct{}{}; return doc, nil },
+			func(ctx context.Context, notify func()) error { ready <- notify; <-ctx.Done(); return nil })
+	}()
+	notify := <-ready
+	b.ReportAllocs()
+	for b.Loop() {
+		notify()
+		<-loaded
+	}
+	cancel()
+	if err := <-done; err != nil {
+		b.Fatal(err)
+	}
+}
