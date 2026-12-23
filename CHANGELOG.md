@@ -6,9 +6,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-23
+
+Released as `v0.2.2`.
+
 ### Changed
 
-- `Flags.Watch` runs on `conc.Coalesce`. The behavior is the same. Needs an unreleased version of conc, a new dependency that uses only the standard library.
+- `Flags.Watch` runs on `conc.Coalesce`. The behavior is the same. Requires conc v0.6.0.
 
 ## [0.2.1] - 2026-12-18
 
