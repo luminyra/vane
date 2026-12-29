@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-29
+
+Released as `v0.2.3`.
+
+### Dependencies
+
+- [`vane`](https://github.com/luminyra/vane/compare/v0.2.2...v0.2.3) updates its Go module dependencies, including `codec v0.7.1`, `conf v0.7.0`, `seal v0.11.0`, `veto v0.4.1`.
+
 ## [0.2.2] - 2026-12-23
 
 Released as `v0.2.2`.
