@@ -507,14 +507,14 @@ A `percent` of p admits the buckets below `round(p × 100)`. Raising p only adds
 
 A `split` uses a second bucket, computed the same way from the salt with `/split` appended (`new-editor/split.user-1`), so that the arm a caller is in does not depend on the percentage that admitted them. With weights w₁…wₙ summing to W, bucket b falls in the first arm i with `b × W < (w₁ + … + wᵢ) × 10000`.
 
-**Documents.** `New` and every update compile the document into an immutable structure: variants converted to their types, version constraints parsed, long lists turned into sets, prerequisites linked. Flags hold it in an `atomic.Pointer`; an evaluation loads it once, so it sees one document from start to finish. Updates are serialized; evaluations never wait for them. The compiled structure keeps a deep copy of the document, so changing the document you passed in has no effect.
+**Documents.** `New` and every update compile the document into an immutable structure: variants converted to their types, version constraints parsed, long lists turned into sets, prerequisites linked. A flag that others share as a prerequisite is evaluated once for all of them, in a snapshot too, so the work grows with the size of the document and not with the ways through it. Flags hold it in an `atomic.Pointer`; an evaluation loads it once, so it sees one document from start to finish. Updates are serialized; evaluations never wait for them. The compiled structure keeps a deep copy of the document, so changing the document you passed in has no effect.
 
 **Decoding.** vane decodes nothing itself beyond JSON: `Parse` takes the decoder, `nil` for `encoding/json` with unknown fields rejected, or the `Unmarshal` of `codec/toml` or `codec/yaml`. The types carry `json` and `toml` tags, so conf and other decoders fill them too.
 
 **Guarantees and limits.**
 
 - Evaluation never panics on a valid document and never returns an error; mistakes serve the code default.
-- An evaluation makes no I/O, takes no lock (except to report an error, once), and allocates nothing for bool, string, int and float flags without an `Observe` hook that keeps the evaluation.
+- An evaluation makes no I/O, takes no lock (except to report an error, once), and allocates nothing for bool, string, int and float flags without an `Observe` hook that keeps the evaluation. A flag whose prerequisites, counted with their own, are 16 or more also allocates to keep their results.
 - Bucket values are stable across platforms and versions of vane.
 - Attribute values are compared exactly, case-sensitive. There is no regular expression, numeric comparison or negation in conditions; order rules for deny lists.
 - A document is held in memory; tens of thousands of flags and lists of tens of thousands of ids are fine.

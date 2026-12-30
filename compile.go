@@ -16,6 +16,8 @@ type state struct {
 	doc   Document
 	flags map[string]*flag
 	keys  []string // sorted
+	// chained says that a flag has prerequisites.
+	chained bool
 }
 
 type flag struct {
@@ -28,10 +30,18 @@ type flag struct {
 	salt       string
 	bucketBy   attr
 	requires   []prereq
-	after      time.Time
-	before     time.Time
-	rules      []rule
+	// steps is how many flags one evaluation looks at when it keeps no
+	// results, counted to maxSteps+1.
+	steps  int
+	after  time.Time
+	before time.Time
+	rules  []rule
 }
+
+// maxSteps is how many flags an evaluation looks at without keeping their
+// results. Prerequisites that share prerequisites double with each link of the
+// chain, so beyond it every flag is evaluated once.
+const maxSteps = 16
 
 type variant struct {
 	name  string
@@ -41,7 +51,7 @@ type variant struct {
 type prereq struct {
 	key      string
 	flag     *flag
-	variants []int // indices into flag.variants
+	variants []int // indices into flag.variants, sorted
 }
 
 type rule struct {
@@ -115,8 +125,9 @@ func compile(doc Document) (*state, error) {
 		}
 		st.flags[key] = c.flag(at, key, &f)
 	}
+	served := map[*flag][]int{}
 	for _, key := range st.keys {
-		c.link(st, key)
+		c.link(st, key, served)
 	}
 	c.cycles(st)
 	if len(c.err.Violations) > 0 {
@@ -391,10 +402,12 @@ func (c *checker) rule(at string, cf *flag, r *Rule) rule {
 	return cr
 }
 
-// link resolves the prerequisites of a flag.
-func (c *checker) link(st *state, key string) {
+// link resolves the prerequisites of a flag. served has the variants that are
+// true of the flags that were required without a list, which share them.
+func (c *checker) link(st *state, key string, served map[*flag][]int) {
 	cf := st.flags[key]
 	f := st.doc.Flags[key]
+	st.chained = st.chained || len(cf.requires) > 0
 	for i := range cf.requires {
 		p := &cf.requires[i]
 		pat := "flags." + key + ".requires[" + strconv.Itoa(i) + "]"
@@ -413,11 +426,16 @@ func (c *checker) link(st *state, key string) {
 				c.add(pat+".variants", "REQUIRED", "is required unless the flag is a bool")
 				continue
 			}
-			for j, v := range target.variants {
-				if v.value == true {
-					p.variants = append(p.variants, j)
+			on, ok := served[target]
+			if !ok {
+				for j, v := range target.variants {
+					if v.value == true {
+						on = append(on, j)
+					}
 				}
+				served[target] = on
 			}
+			p.variants = on
 			continue
 		}
 		for j, name := range names {
@@ -427,10 +445,12 @@ func (c *checker) link(st *state, key string) {
 				c.add(pat+".variants["+strconv.Itoa(j)+"]", "NOT_FOUND", "names no variant of "+p.key)
 			}
 		}
+		slices.Sort(p.variants)
 	}
 }
 
-// cycles reports prerequisites that lead back to their flag.
+// cycles reports prerequisites that lead back to their flag, and counts the
+// steps of every flag.
 func (c *checker) cycles(st *state) {
 	const (
 		unvisited = iota
@@ -443,18 +463,24 @@ func (c *checker) cycles(st *state) {
 	visit = func(key string) {
 		color[key] = visiting
 		path = append(path, key)
-		for _, p := range st.flags[key].requires {
+		fl := st.flags[key]
+		fl.steps = 1
+		for _, p := range fl.requires {
 			if p.flag == nil {
 				continue
 			}
 			switch color[p.key] {
 			case visiting:
-				start := slices.Index(path, p.key)
-				cycle := append(slices.Clone(path[start:]), p.key)
-				c.add("flags."+p.key+".requires", "CYCLE", "forms a cycle: "+strings.Join(cycle, " -> "))
+				message := "forms a cycle"
+				if len(c.err.Violations) < maxViolations { // else it is only counted
+					start := slices.Index(path, p.key)
+					message += ": " + strings.Join(append(slices.Clone(path[start:]), p.key), " -> ")
+				}
+				c.add("flags."+p.key+".requires", "CYCLE", message)
 			case unvisited:
 				visit(p.key)
 			}
+			fl.steps = min(fl.steps+p.flag.steps, maxSteps+1)
 		}
 		path = path[:len(path)-1]
 		color[key] = done

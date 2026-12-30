@@ -265,6 +265,72 @@ func TestPrerequisites(t *testing.T) {
 	}
 }
 
+// However flags require each other, an evaluation and a snapshot look at each
+// of them a limited number of times.
+func TestSharedPrerequisites(t *testing.T) {
+	const n = 20
+	calls := 0
+	start := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	now := func() time.Time { calls++; return start } // once for each flag looked at
+	for name, requires := range map[string]func(i int) []int{
+		"the one before, twice": func(i int) []int { return []int{i - 1, i - 1} },
+		"the two before":        func(i int) []int { return []int{i - 1, max(i-2, 0)} },
+		"all before": func(i int) []int {
+			all := make([]int, i)
+			for j := range all {
+				all[j] = i - 1 - j
+			}
+			return all
+		},
+	} {
+		key := func(i int) string { return fmt.Sprintf("f%02d", i) }
+		flags := map[string]Flag{}
+		for i := range n {
+			f := Flag{Default: "off", After: start, Rules: []Rule{{ID: "beta", Roles: []string{"beta"}, Serve: "on"}}}
+			for _, r := range requires(i) {
+				if i > 0 {
+					f.Requires = append(f.Requires, Prerequisite{Flag: key(r)})
+				}
+			}
+			flags[key(i)] = f
+		}
+		f := mustNew(t, Document{Flags: flags}, Options{Now: now})
+		beta := with(Context{Roles: []string{"beta"}})
+		for i := range n {
+			calls = 0
+			if e := f.Evaluate(beta, key(i)); e.Reason != ReasonRule || e.Value != true {
+				t.Errorf("%s: %s = %+v", name, key(i), e)
+			}
+			if limit := max(i+1, maxSteps); calls > limit {
+				t.Errorf("%s: %s looks at %d flags, want %d at most", name, key(i), calls, limit)
+			}
+		}
+		calls = 0
+		if s := f.Snapshot(beta); len(s) != n || s[key(n-1)].Value != true {
+			t.Errorf("%s: snapshot = %v", name, s)
+		}
+		if calls > 2*n {
+			t.Errorf("%s: a snapshot looks at %d flags, want %d at most", name, calls, 2*n)
+		}
+		if e := f.Evaluate(with(Context{}), key(n-1)); e.Reason != ReasonPrerequisite || e.Value != false {
+			t.Errorf("%s: unmet = %+v", name, e)
+		}
+	}
+}
+
+func TestPrerequisiteAllocations(t *testing.T) {
+	f := mustNew(t, Document{Flags: map[string]Flag{
+		"plain": {Default: "on"},
+		"child": {Default: "on", Requires: []Prerequisite{{Flag: "plain"}}},
+	}}, Options{})
+	ctx := with(Context{Subject: "u"})
+	for _, key := range []string{"plain", "child"} {
+		if n := testing.AllocsPerRun(100, func() { f.Bool(ctx, key, false) }); n != 0 {
+			t.Errorf("%s: %v allocations", key, n)
+		}
+	}
+}
+
 func TestTimeWindow(t *testing.T) {
 	start := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
 	now := start.Add(-time.Second)

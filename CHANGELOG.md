@@ -6,6 +6,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Flags that share prerequisites are evaluated once for each evaluation or snapshot, not once for each way through the chain. Before, a short document with flags that require each other in several ways could keep an evaluation busy without end. Flags without prerequisites, or with few, allocate nothing as before.
+- Compiling a document takes no more memory when many flags require one bool flag with many variants.
+
 ## [0.2.3] - 2026-12-29
 
 Released as `v0.2.3`.

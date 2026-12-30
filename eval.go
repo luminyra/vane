@@ -138,8 +138,13 @@ type result struct {
 	bucket  int
 }
 
-// eval evaluates the flag for ec.
-func (fl *flag) eval(ec *evalContext, now func() time.Time) result {
+// results are those of the prerequisites that an evaluation has looked at. A
+// nil map keeps none.
+type results map[*flag]result
+
+// eval evaluates the flag for ec. It takes the results of prerequisites from
+// seen, and adds those that it is missing.
+func (fl *flag) eval(ec *evalContext, now func() time.Time, seen results) result {
 	if fl.killed {
 		return result{variant: -1, reason: ReasonKilled, bucket: -1}
 	}
@@ -151,8 +156,14 @@ func (fl *flag) eval(ec *evalContext, now func() time.Time) result {
 	}
 	for i := range fl.requires {
 		p := &fl.requires[i]
-		r := p.flag.eval(ec, now)
-		if r.variant < 0 || !slices.Contains(p.variants, r.variant) {
+		r, ok := seen[p.flag]
+		if !ok {
+			r = p.flag.eval(ec, now, seen)
+			if seen != nil {
+				seen[p.flag] = r
+			}
+		}
+		if _, met := slices.BinarySearch(p.variants, r.variant); !met {
 			return result{variant: fl.def, reason: ReasonPrerequisite, bucket: -1}
 		}
 	}
@@ -225,8 +236,12 @@ func (f *Flags) evaluate(ctx context.Context, key string) (*flag, result) {
 	if fl == nil {
 		return nil, result{variant: -1, reason: ReasonUnknown, bucket: -1}
 	}
+	var seen results
+	if fl.steps > maxSteps {
+		seen = results{}
+	}
 	var local evalContext
-	return fl, fl.eval(lookup(ctx, &local), f.opts.Now)
+	return fl, fl.eval(lookup(ctx, &local), f.opts.Now, seen)
 }
 
 // typed evaluates a flag of type t, serving def for the code default.
@@ -358,13 +373,17 @@ func (f *Flags) Snapshot(ctx context.Context) map[string]ClientFlag {
 	st := f.current.Load()
 	var local evalContext
 	ec := lookup(ctx, &local)
+	var seen results // of all flags together
+	if st.chained {
+		seen = results{}
+	}
 	out := make(map[string]ClientFlag, len(st.flags))
 	for _, key := range st.keys {
 		fl := st.flags[key]
 		if fl.serverOnly {
 			continue
 		}
-		r := fl.eval(ec, f.opts.Now)
+		r := fl.eval(ec, f.opts.Now, seen)
 		if r.variant < 0 {
 			continue
 		}
