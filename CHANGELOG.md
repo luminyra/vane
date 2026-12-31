@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-31
+
+Released as `v0.2.4`.
+
 ### Fixed
 
 - Flags that share prerequisites are evaluated once for each evaluation or snapshot, not once for each way through the chain. Before, a short document with flags that require each other in several ways could keep an evaluation busy without end. Flags without prerequisites, or with few, allocate nothing as before.
